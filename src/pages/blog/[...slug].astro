@@ -2,6 +2,11 @@
 import BlogPost from '../../layouts/BlogPost.astro';
 
 export async function getStaticPaths() {
+	// Title prefix before " - ", same as blog.astro. Declared in here because
+	// getStaticPaths runs in its own scope and can't see frontmatter consts.
+	const seriesKeyFromTitle = (title: string) =>
+		title.includes(' - ') ? title.split(' - ')[0].trim() : title;
+
 	// Import all markdown files from blog directory and subdirectories
 	const posts = import.meta.glob('./**/*.md', { eager: true });
 
@@ -19,6 +24,19 @@ export async function getStaticPaths() {
 			postsByProject[projectFolder] = [];
 		}
 		postsByProject[projectFolder].push({ path, post, filename });
+	});
+
+	// Also group by title prefix: prev/next uses the folder above, the header
+	// strip uses this, so a standalone "x - y" title isn't read as a series.
+	const postsBySeries: Record<string, Array<{ post: any }>> = {};
+	Object.values(posts).forEach((post: any) => {
+		const title = post.frontmatter?.title;
+		if (!title) return;
+		const key = seriesKeyFromTitle(title);
+		if (!postsBySeries[key]) {
+			postsBySeries[key] = [];
+		}
+		postsBySeries[key].push({ post });
 	});
 
 	// Sort posts within each project by dayNumber or date
@@ -67,17 +85,47 @@ export async function getStaticPaths() {
 			}
 		}
 
+		// Series context for the post header, keyed by title to match the index.
+		const seriesName = post.frontmatter?.title
+			? seriesKeyFromTitle(post.frontmatter.title)
+			: null;
+		const seriesPosts = seriesName ? postsBySeries[seriesName] ?? [] : [];
+		// Same series-vs-standalone rule as blog.astro, so they can't disagree.
+		const isSeries = seriesPosts.length > 1 ||
+			seriesPosts.some(p => (p.post.frontmatter?.dayNumber ?? null) !== null);
+
+		const milestone = post.frontmatter?.milestone ?? null;
+		// milestoneTitle may be set on any one post in the milestone.
+		const milestoneTitle = milestone === null
+			? null
+			: seriesPosts.find(p =>
+					(p.post.frontmatter?.milestone ?? null) === milestone &&
+					p.post.frontmatter?.milestoneTitle
+				)?.post.frontmatter?.milestoneTitle ?? null;
+
 		return {
 			params: { slug: filename },
-			props: { post, prevPost, nextPost }
+			props: {
+				post,
+				prevPost,
+				nextPost,
+				series: isSeries
+					? {
+						name: seriesName,
+						count: seriesPosts.length,
+						milestone,
+						milestoneTitle
+					}
+					: null
+			}
 		};
 	});
 }
 
-const { post, prevPost, nextPost } = Astro.props;
+const { post, prevPost, nextPost, series } = Astro.props;
 const { Content, frontmatter } = post;
 ---
 
-<BlogPost frontmatter={{ ...frontmatter, prevPost, nextPost }}>
+<BlogPost frontmatter={{ ...frontmatter, prevPost, nextPost, series }}>
 	<Content />
 </BlogPost>

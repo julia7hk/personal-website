@@ -89,7 +89,7 @@ update docs
 
 ### address changes from PR review
 
-daddy approved, but with two flags
+dad approved, but with two flags
 
 🟡 the bearish nudge is coming from three places: drawdown, atr, and beta
 

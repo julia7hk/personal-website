@@ -7,7 +7,7 @@ milestone: 1
 milestoneTitle: "project foundation"
 ---
 
-pivot off of daddy’s nc01 server
+pivot off of dad’s nc01 server
 
 i was able to get another Seoul Ampere on Oracle Cloud
 

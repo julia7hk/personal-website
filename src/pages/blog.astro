@@ -101,6 +101,15 @@ const projectDescriptions: Record<string, string> = {
 	"CVIRL Work": "Undergraduate research at Purdue's Cardiovascular Imaging Research Lab",
 	"Spotify Project": "A personal Spotify dashboard to track listening stats and get better song recommendations (because i was unhappy with spotify wrapped)",
 };
+
+// Matching card on /projects. No entry here renders no link, which is correct
+// for a series with no card (Fixing the SASE Website).
+const projectAnchors: Record<string, string> = {
+	"SASE Sniping Discord Bot": "sase-sniping-discord-bot",
+	"FalconUp 2026": "falconup",
+	"CVIRL Work": "aortic-root-dilation",
+	"Spotify Project": "spotify-dashboard",
+};
 ---
 
 <Layout title="Blog - Julia Kang" description="Documentation of little projects or learning I do.">
@@ -138,7 +147,12 @@ const projectDescriptions: Record<string, string> = {
 								</svg>
 							</button>
 							{projectDescriptions[projectName] && (
-								<p class="project-description">{projectDescriptions[projectName]}</p>
+								<p class="project-description">
+									{projectDescriptions[projectName]}
+									{projectAnchors[projectName] && (
+										<a href={`/projects#${projectAnchors[projectName]}`} class="project-link">view the project &rarr;</a>
+									)}
+								</p>
 							)}
 						<div class="project-posts collapsed" id={`${slug}-posts`}>
 							{sections.map((section) => (
@@ -422,6 +436,18 @@ const projectDescriptions: Record<string, string> = {
 		color: #6a6a6a;
 		margin: 0;
 		line-height: 1.5;
+	}
+
+	/* Inline with the blurb; nowrap keeps the arrow attached to the text. */
+	.project-link {
+		margin-left: 0.5rem;
+		color: #5372aa;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.project-link:hover {
+		text-decoration: underline;
 	}
 
 	.blog-card {

@@ -4,8 +4,13 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 
 const { frontmatter } = Astro.props;
-const { title, date, description, prevPost, nextPost } = frontmatter;
+const { title, date, description, dayNumber, prevPost, nextPost, series } = frontmatter;
 const hasSeries = prevPost || nextPost;
+
+// Series strip, for readers landing on a post cold. The route sets `series`
+// only for posts in one; the name links to /blog, which has the project link.
+const inSeries = Boolean(series?.name);
+const seriesAnchor = inSeries ? series.name.toLowerCase().replace(/\s+/g, '-') : '';
 ---
 
 <!doctype html>
@@ -40,6 +45,19 @@ const hasSeries = prevPost || nextPost;
 						</a>
 					)}
 					<a href="/blog" class="post-breadcrumb">&larr; All blog posts</a>
+					{inSeries && (
+						<div class="post-series">
+							<a href={`/blog#${seriesAnchor}`} class="post-series-name">{series.name}</a>
+							{series.milestone !== null && (
+								<span class="post-series-item">
+									milestone {series.milestone}{series.milestoneTitle ? `: ${series.milestoneTitle}` : ''}
+								</span>
+							)}
+							{dayNumber && (
+								<span class="post-series-item">post {dayNumber} of {series.count}</span>
+							)}
+						</div>
+					)}
 					<div class="post-meta">
 						<time datetime={date}>{date}</time>
 					</div>
@@ -153,6 +171,36 @@ const hasSeries = prevPost || nextPost;
 
 	.post-breadcrumb:hover {
 		color: #2a2a2a;
+	}
+
+	/* Series strip: which series this post belongs to, and where in it. */
+	.post-series {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 1rem;
+		padding-left: 0.75rem;
+		border-left: 3px solid #5372aa;
+		font-size: 0.8rem;
+		color: #6a6a6a;
+	}
+
+	.post-series-name {
+		color: #2a2a2a;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.post-series-name:hover {
+		color: #5372aa;
+	}
+
+	/* Separator on the item, so a missing one leaves no dangling dot. */
+	.post-series-item::before {
+		content: '·';
+		margin-right: 0.5rem;
+		color: #a9b4cd;
 	}
 
 	.post-meta {
