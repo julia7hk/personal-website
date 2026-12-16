@@ -135,17 +135,29 @@ const projectAnchors: Record<string, string> = {
 					// Projects without milestones render as a single unlabeled section,
 					// so the markup below only needs one nesting shape.
 					const sections = milestones ?? [{ milestone: null, title: null, posts }];
+					const headerContent = (
+						<div class="project-header-content">
+							<h2 class="project-title">{projectName}</h2>
+							<span class="post-count">{posts.length} {posts.length === 1 ? 'entry' : 'entries'}</span>
+						</div>
+					);
 					return (
 						<div class="project-group" id={slug}>
-							<button class="project-header" aria-expanded="false" aria-controls={`${slug}-posts`}>
-								<div class="project-header-content">
-									<h2 class="project-title">{projectName}</h2>
-									<span class="post-count">{posts.length} {posts.length === 1 ? 'entry' : 'entries'}</span>
+							{/* A milestone series collapses at the milestone level instead, so its
+							    header is static: the milestone rows are the only toggles, and no
+							    click on this page can leave the reader looking at no change. */}
+							{milestones ? (
+								<div class="project-header static">
+									{headerContent}
 								</div>
-								<svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-									<polyline points="6 9 12 15 18 9"></polyline>
-								</svg>
-							</button>
+							) : (
+								<button class="project-header" aria-expanded="false" aria-controls={`${slug}-posts`}>
+									{headerContent}
+									<svg class="chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+										<polyline points="6 9 12 15 18 9"></polyline>
+									</svg>
+								</button>
+							)}
 							{projectDescriptions[projectName] && (
 								<p class="project-description">
 									{projectDescriptions[projectName]}
@@ -154,16 +166,21 @@ const projectAnchors: Record<string, string> = {
 									)}
 								</p>
 							)}
-						<div class="project-posts collapsed" id={`${slug}-posts`}>
+						<div class={`project-posts${milestones ? '' : ' collapsed'}`} id={`${slug}-posts`}>
 							{sections.map((section) => (
 								<div class="milestone-group">
 									{section.milestone !== null && (
 										<h3 class="milestone-heading">
-											<span class="milestone-label">milestone {section.milestone}:</span>
-											{section.title && <span class="milestone-name">{section.title}</span>}
+											<button class="milestone-toggle" aria-expanded="false" aria-controls={`${slug}-m${section.milestone}-posts`}>
+												<span class="milestone-label">milestone {section.milestone}:</span>
+												{section.title && <span class="milestone-name">{section.title}</span>}
+												<svg class="milestone-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+													<polyline points="6 9 12 15 18 9"></polyline>
+												</svg>
+											</button>
 										</h3>
 									)}
-									<div class="milestone-posts">
+									<div class={`milestone-posts${section.milestone !== null ? ' collapsed' : ''}`} id={section.milestone !== null ? `${slug}-m${section.milestone}-posts` : undefined}>
 							{section.posts.map((post) => {
 								const [year, month, day] = post.date.split('-').map(Number);
 								const localDate = new Date(year, month - 1, day);
@@ -333,8 +350,12 @@ const projectAnchors: Record<string, string> = {
 		font-family: inherit;
 	}
 
-	.project-header:hover {
+	.project-header:hover:not(.static) {
 		background: rgba(0, 0, 0, 0.02);
+	}
+
+	.project-header.static {
+		cursor: default;
 	}
 
 	.project-header-content {
@@ -371,10 +392,17 @@ const projectAnchors: Record<string, string> = {
 		margin: 0;
 	}
 
-	/* An unlabeled milestone has no heading to keep visible, so collapsing it
-	   should leave no gap behind. */
-	.project-posts.collapsed .milestone-group:not(:has(.milestone-heading)) {
+	/* A collapsed milestone (or any milestone inside a collapsed project) leaves
+	   a zero-height posts list behind, so drop the flex gap above it too. */
+	.milestone-group:has(.milestone-posts.collapsed),
+	.project-posts.collapsed .milestone-group {
 		gap: 0;
+	}
+
+	.milestone-posts.collapsed {
+		max-height: 0;
+		opacity: 0;
+		margin: 0;
 	}
 
 	.milestone-group {
@@ -383,25 +411,55 @@ const projectAnchors: Record<string, string> = {
 		gap: 0.5rem;
 	}
 
+	/* Closed milestone rows read as a compact list; an open one gets room on
+	   both sides so its cards don't crowd the neighbouring rows. */
 	.milestone-group + .milestone-group {
-		margin-top: 1.25rem;
-	}
-
-	.project-posts.collapsed .milestone-group + .milestone-group {
 		margin-top: 0.4rem;
 	}
 
+	.milestone-group + .milestone-group:has(.milestone-posts:not(.collapsed)),
+	.milestone-group:has(.milestone-posts:not(.collapsed)) + .milestone-group {
+		margin-top: 1.25rem;
+	}
+
 	.milestone-heading {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		align-items: baseline;
 		font-size: 0.95rem;
 		font-weight: 600;
 		color: #2a2a2a;
 		margin: 0.25rem 0 0.1rem;
 		padding-left: 0.75rem;
 		border-left: 3px solid #a9b4cd;
+	}
+
+	.milestone-toggle {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: baseline;
+		width: 100%;
+		padding: 0.2rem 0;
+		border: none;
+		background: transparent;
+		cursor: pointer;
+		text-align: left;
+		font: inherit;
+		color: inherit;
+	}
+
+	.milestone-toggle:hover .milestone-label {
+		color: #5372aa;
+	}
+
+	.milestone-chevron {
+		margin-left: auto;
+		align-self: center;
+		color: #a9b4cd;
+		transition: transform 0.35s ease;
+		flex-shrink: 0;
+	}
+
+	.milestone-toggle[aria-expanded="false"] .milestone-chevron {
+		transform: rotate(-90deg);
 	}
 
 	.milestone-label {
@@ -585,7 +643,7 @@ const projectAnchors: Record<string, string> = {
 </style>
 
 <script>
-	document.querySelectorAll('.project-header').forEach(button => {
+	document.querySelectorAll('button.project-header, .milestone-toggle').forEach(button => {
 		const postsId = button.getAttribute('aria-controls');
 		const postsEl = postsId ? document.getElementById(postsId) : null;
 		button.addEventListener('click', () => {
