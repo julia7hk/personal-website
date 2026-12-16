@@ -11,9 +11,14 @@ Personal portfolio website at julia7hk.com, built with Astro (static output) and
 - `npm run dev` — Start dev server at localhost:4321
 - `npm run build` — Build to ./dist/
 - `npm run preview` — Preview production build locally
-- `npm run astro check` — Type-check (TS `strict` via `astro/tsconfigs/strict`)
 
-There is no test suite or linter configured — `astro check` is the only static verification.
+`npm run build` is the only working verification. There is no test suite and no linter.
+
+`npm run astro check` does NOT work in this repo: `@astrojs/check` is not a dependency, so the
+command stops at an interactive `npm i @astrojs/check typescript` prompt and type-checks nothing.
+Run non-interactively (backgrounded, piped) it still reports exit 0, so it reads as a pass when it
+never ran — do not use it as evidence. `tsconfig.json` extends `astro/tsconfigs/strict`, but nothing
+in the repo enforces it; the editor is the only consumer.
 
 ## Architecture
 
@@ -43,7 +48,22 @@ Blog posts are **plain markdown files** in `src/pages/blog/`, NOT Astro Content 
 **Blog index** (`blog.astro`) discovers posts via `Astro.glob()` and groups them by a `projectName` derived from the post **title** — the part before `" - "` (e.g. `"Spotify Project - Day 1"` → group `"Spotify Project"`). This is title-based, NOT folder-based, so a post's title prefix determines its group on the index.
 **Dynamic routing** (`[...slug].astro`) uses `getStaticPaths()` with `import.meta.glob()` and groups by **folder** to compute prev/next series navigation. All posts resolve to a flat `/blog/<filename>` URL regardless of folder, so filenames must be unique across folders.
 
-Blog post frontmatter: `title`, `date`, `description`, `dayNumber` (optional, for series ordering), `milestone` + `milestoneTitle` (optional, both read by `blog.astro`; a series using them renders its posts under `milestone N: <title>` sub-headings, and the title only needs to be set on one post in the group), `tags` (optional). Blog images live in `public/blog-images/`.
+Blog post frontmatter:
+
+- `title` — also determines the index grouping (see above)
+- `date`, `description`
+- `dayNumber` (optional) — series ordering, and the prev/next links in `BlogPost.astro`
+- `milestone` + `milestoneTitle` (optional) — read by `blog.astro`. `milestoneTitle` only needs to be
+  set on one post per milestone.
+- `tags` (optional)
+
+Collapse behaviour on the index has two shapes, and they do not nest. A series **without**
+milestones gets a project-level toggle (`button.project-header`, `.project-posts.collapsed`). A
+series **with** milestones gets a static header (`div.project-header.static`) and collapses at the
+milestone level instead, one `.milestone-toggle` per milestone. The rule behind this: every visible
+toggle must produce a visible change, and a 29-entry series must never expand all at once.
+
+Blog images live in `public/blog-images/`.
 
 ### Home Page
 
@@ -54,6 +74,11 @@ Its Featured Projects section (`.projects-preview-grid`) is a fixed 2×2 grid �
 ### Projects Page
 
 `projects.astro` has a client-side category filter: `.filter-btn` buttons carry a `data-filter` value and each `.project-card` carries a space-separated `data-category` (e.g. `data-category="web-app machine-learning"`). A small inline script shows/hides cards on click. When adding a project, its `data-category` values must match existing filter-button `data-filter` values, or add a new button.
+
+Screenshot galleries use `ProjectCarousel.astro`, which takes a `slides` array of
+`{ src: ImageMetadata, alt, caption, href? }` and renders them through `astro:assets` `<Image>`
+(responsive `widths`, first slide eager). Slide images are imported from `src/assets/`, not
+referenced from `public/`, so they get hashed and optimised at build time.
 
 ### Styling
 
@@ -68,8 +93,21 @@ Its Featured Projects section (`.projects-preview-grid`) is a fixed 2×2 grid �
   `margin: 0 auto` — `index.astro`'s `.cta-content` (it is `text-align: center`) and
   `blog.astro`'s `#miscellaneous` (centred under the two series columns); leave those alone.
 
+### Analytics
+
+`src/components/Clarity.astro` (Microsoft Clarity session replay) is included by both layouts, so it
+is on every page. It is deliberately fenced in three ways, and each fence matters:
+
+- `import.meta.env.PROD` — never fires during `npm run dev`
+- a runtime `location.hostname` check for `julia7hk.com` / `www.julia7hk.com` — GitHub Pages serves
+  the same build at `julia7hk.github.io`, and replay must never run on the `falconup.` or `music.`
+  subdomains, where the page shows other people's holdings and Spotify accounts
+- a `?clarity=off` / `?clarity=on` localStorage opt-out
+
+Project ID is public by nature and inlined, overridable via `PUBLIC_CLARITY_PROJECT_ID`.
+
 ## Deployment
 
 - GitHub Pages via `.github/workflows/deploy.yml` (triggers on push to `main`)
-- Custom domain configured via `public/CNAME` — this file must stay in `public/` so Astro includes it in the build output
+- Custom domain configured via `public/CNAME` — this file must stay in `public/` so Astro copies it into `dist/`. A second `CNAME` and a `.nojekyll` sit at the repo root from the pre-Actions Pages setup; neither reaches the build output, so changing the domain means editing `public/CNAME`.
 - `astro.config.mjs` sets `site: 'https://julia7hk.com'` and `base: '/'` (served at domain root, not a subpath)
