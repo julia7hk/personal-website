@@ -2,7 +2,7 @@
 title: "FalconUp 2026 - incremental backfill"
 date: "2026-07-27"
 description: "Milestone 9 kickoff: backfill.py stops being a one-shot 5-year dump and starts asking the database what it's missing, with ON CONFLICT DO UPDATE and a xmax = 0 check to tell new rows apart from revisions"
-dayNumber: 29
+dayNumber: 30
 milestone: 9
 milestoneTitle: "automatic freshness"
 ---
